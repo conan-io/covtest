@@ -19,4 +19,4 @@ covtest is a **tool**, not a library. It does not link into your code, it does n
 
 ## Full license text
 
-See the [LICENSE](https://github.com/memsharded/covtest/blob/main/LICENSE) file in the repository root.
+See the [LICENSE](https://github.com/conan-io/covtest/blob/main/LICENSE) file in the repository root.

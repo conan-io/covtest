@@ -1,21 +1,62 @@
 # Remote caching
 
-In a CI/CD environment, every branch produces its own snapshot. Remote caching lets developers and CI agents download the right snapshot automatically on a fresh checkout — no manual `covtest process` needed before predictions work.
+Snapshots are named after commit hashes, so they can be shared. Remote caching lets CI publish the snapshot for each commit and lets developers and agents download the nearest one on a fresh checkout, with no `covtest process` run first.
 
 ---
 
 ## How it works
 
-1. **CI runs the full test suite** on a clean commit, runs `covtest process`, then `covtest upload`.
-2. The snapshot is stored on a simple HTTP file server at `<server_url>/<commit-hash>.covtest`.
-3. **Developers** run `covtest predict` (or `-p covtest.predict`). If no local snapshot is found, covtest queries the server for the nearest ancestor commit that has one, downloads it, and proceeds with prediction.
-4. **Negative results are cached locally** for `server_cache_ttl` seconds so repeated invocations don't hit the server unnecessarily.
+1. **CI runs the full suite** on a clean commit, runs `covtest process`, then `covtest upload`.
+2. The snapshot is stored with an HTTP `PUT` at `<server_url>/<commit-hash>.covtest`.
+3. **Developers** run `covtest predict` or `pytest -p covtest.predict`. For each commit from `HEAD` back to [`max_commits`](configuration.md#max_commits), covtest first looks in `.covtest/`, then asks the server (`GET <server_url>/<commit-hash>.covtest`). The first hit is downloaded and used.
+4. **Misses are remembered** for [`server_cache_ttl`](configuration.md#server_cache_ttl) seconds, in `.covtest/server_not_found.json`, so repeated runs don't query the server for the same commits.
+
+Downloads never fail a run: if the server is unreachable or has no snapshot, covtest warns and all tests run.
+
+---
+
+## Configuration
+
+```ini
+# covtest.ini
+[covtest]
+server_url = https://covtest.example.com/myproject
+```
+
+Credentials go in the environment (see [Authentication](#authentication)). `covtest config list` shows what covtest actually picked up.
+
+---
+
+## Authentication
+
+covtest sends the same credentials on download and upload.
+
+| Method | Settings | Header |
+|--------|----------|--------|
+| Bearer token | `COVTEST_TOKEN` / `--token` / `auth_token` | `Authorization: Bearer <token>` |
+| Basic auth | `COVTEST_USER` + `COVTEST_PASSWORD` / `--user` + `--password` / `auth_user` + `auth_password` | `Authorization: Basic ...` |
+
+A token takes precedence when both are set.
+
+### JFrog Artifactory
+
+A **generic** repository works out of the box: it accepts `PUT` and `GET` on arbitrary paths, and an access token is sent as a bearer token.
+
+```ini
+[covtest]
+server_url = https://mycompany.jfrog.io/artifactory/covtest-generic/myproject
+```
+
+```bash
+export COVTEST_TOKEN=<access token>
+covtest upload
+```
 
 ---
 
 ## Server setup
 
-The protocol is plain HTTP GET (download) and PUT (upload). Any static file server that supports PUT works.
+The protocol is plain HTTP: `PUT` to upload and `GET` to download, with the file name `<commit-hash>.covtest` appended to `server_url`. Any server that supports both works.
 
 ### nginx with WebDAV
 
@@ -29,9 +70,9 @@ location /covtest/ {
 }
 ```
 
-### AWS S3 with pre-signed URLs
+### Object storage
 
-Use a small proxy or Lambda function that accepts PUT requests, generates pre-signed S3 upload URLs, and forwards them. The GET side can be a public CloudFront distribution.
+Put a small proxy in front of the bucket that accepts `PUT` and forwards it to a pre-signed upload URL. Downloads can be served directly from the bucket or a CDN.
 
 ### Simple Python server (for local testing)
 
@@ -66,20 +107,13 @@ class Handler(BaseHTTPRequestHandler):
 HTTPServer(("", 8765), Handler).serve_forever()
 ```
 
----
-
-## Configuration
-
-```ini
-# covtest.ini
-[covtest]
-server_url = https://covtest.example.com/myproject
-server_cache_ttl = 3600
-```
+Then use `server_url = http://localhost:8765/myproject`.
 
 ---
 
 ## CI workflow example
+
+Run this on your main branch, where snapshots are authoritative:
 
 ```yaml
 # .github/workflows/ci.yml (relevant steps)
@@ -90,18 +124,20 @@ server_cache_ttl = 3600
 - name: Build covtest snapshot
   run: covtest process
 
-- name: Upload snapshot to server
+- name: Upload snapshot
   run: covtest upload
   env:
-    # If your server requires auth, pass it via environment and read it
-    # in a custom upload wrapper. Basic PUT needs no env by default.
+    COVTEST_URL: ${{ vars.COVTEST_URL }}
+    COVTEST_TOKEN: ${{ secrets.COVTEST_TOKEN }}
 ```
 
-The upload step only runs on the main branch (or release branches) where snapshots are authoritative. Feature branch CI can skip the upload and rely on the server serving the merge-base snapshot.
+`covtest process` only saves when the working tree is clean, so make sure the job doesn't modify tracked files before it, and that `.coverage` and `.covtest/` are in `.gitignore`.
+
+Feature-branch CI can skip the upload and only download: `covtest predict` finds the snapshot of the nearest ancestor commit that main has published.
 
 ---
 
-## Developer workflow with remote caching
+## Developer workflow
 
 On a fresh checkout:
 
@@ -109,10 +145,10 @@ On a fresh checkout:
 git clone https://github.com/myorg/myrepo
 cd myrepo
 pip install -e ".[dev]"
+export COVTEST_URL=https://covtest.example.com/myproject   # or set it in covtest.ini
 
 # Edit some files, then:
-covtest predict        # downloads the nearest snapshot automatically
-pytest @.covtest/covtests.tests
+pytest -p covtest.predict
 ```
 
-No manual `covtest process` step. The snapshot is pulled from the server transparently.
+The snapshot is pulled from the server the first time it is needed.

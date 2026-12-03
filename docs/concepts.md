@@ -1,6 +1,6 @@
 # How covtest works
 
-covtest has two phases — **process** and **predict** — that together give you exact test selection with no configuration and no false negatives.
+covtest has two phases — **process** and **predict** — that together give you line-level test selection from real execution data, with no configuration.
 
 ---
 
@@ -21,11 +21,13 @@ pytest --cov=mypackage --cov-context=test   # run with context tracking
 covtest process                             # build the snapshot
 ```
 
+With the [plugin](plugins.md#covtestprocess), `pytest -p covtest.process` does both steps in one command.
+
 Internally, `process` does four things:
 
 ### 1. Extract coverage data
 
-`pytest-cov` with `--cov-context=test` stores which test covered which line in the `.coverage` SQLite database. covtest reads this and builds a map:
+`pytest-cov` with `--cov-context=test` stores which test covered which line in the `.coverage` SQLite database. covtest reads this and builds a map, keeping only files inside the project (virtual environments and installed packages are ignored):
 
 ```
 { "mypackage/math.py": { 12: {"test_add", "test_sum"}, 18: {"test_sub"}, ... } }
@@ -33,19 +35,20 @@ Internally, `process` does four things:
 
 ### 2. Parse source files
 
-covtest walks the project source with Python's `ast` module to understand code structure — which lines belong to which function or class scope, which names are imported and where they are used. This lets it handle cases where a line itself has no direct coverage but is logically part of a covered scope.
+covtest walks the project source with Python's `ast` module to understand code structure — which lines belong to which function or class scope, which statements span several lines, which names are imported and where they are used. This lets it handle cases where a line itself has no direct coverage but is logically part of a covered scope.
 
 ### 3. Build extended mappings
 
 Using the AST data, covtest extends the raw coverage map:
 
-- **Scope propagation** — if a class or function definition line has no test, it inherits the tests of lines inside it.
+- **Scope propagation** — a class or function definition line inherits the tests that ran code inside it, and lines inside a scope can inherit from it as well.
+- **Multi-line statements** — every line of a statement that spans several lines is attributed to the tests that executed it, so editing a continuation line selects the right tests.
 - **Import propagation** — if `from mypackage.utils import helper` is used by tests A and B, the definition of `helper` in `utils.py` is tagged with those tests.
 - **File-open tracking** — if a test opens a data file (e.g. `cities.txt`), that file is recorded as a dependency via the optional `patch_open` fixture.
 
 ### 4. Save the snapshot
 
-The result is gzip-compressed JSON stored in `.covtest/<commit-hash>.covtest`. The commit hash is used so that predictions are always made relative to the exact revision the data was collected from.
+The result is a gzip-compressed [MessagePack](https://msgpack.org) file stored in `.covtest/<commit-hash>.covtest`. The commit hash is used so that predictions are always made relative to the exact revision the data was collected from, which is why `process` needs a **clean working tree** and why `.covtest/` and `.coverage` belong in your `.gitignore`.
 
 ---
 
@@ -65,9 +68,23 @@ Run `git diff <snapshot-commit>` against the current working tree to get the exa
 
 ### 3. Select tests
 
-For each changed line, look up which tests cover it. For inserted lines (new code with no direct coverage entry), covtest finds the enclosing scope in the snapshot and uses its tests — so adding a line inside an existing function correctly predicts the tests for that function.
+For each modified or deleted line, look up which tests cover it. For inserted lines (new code with no direct coverage entry), covtest finds the innermost enclosing scope in the snapshot and uses the tests that ran code in it after the insertion point — so adding a line inside an existing function predicts the tests that call that function.
 
-The result is a list of test node IDs written to `.covtest/covtests.tests`.
+The result is a list of test node IDs written to `.covtest/covtests.tests` (or, with the plugin, applied directly as a filter on the collected tests).
+
+If a snapshot is not available locally, covtest can fetch it from a [remote server](remote-caching.md).
+
+---
+
+## Incremental snapshots
+
+Rebuilding a snapshot needs a full run of the suite, which is exactly what covtest is trying to avoid. Instead you can carry a snapshot forward:
+
+1. Make changes and run `pytest -p covtest.predict`. Besides selecting tests, the plugin saves `.covtest/partial.covtest` when the tree is dirty.
+2. Commit.
+3. Run `covtest merge`. covtest takes the base snapshot, remaps its line numbers across the diff up to `HEAD`, and saves it as the snapshot of the new commit.
+
+Line numbers of modified, inserted and deleted lines are adjusted; entries for deleted files are dropped. See [`covtest merge`](cli.md#covtest-merge).
 
 ---
 
@@ -75,13 +92,15 @@ The result is a list of test node IDs written to `.covtest/covtests.tests`.
 
 - **Data-driven, not heuristic.** Selection is based on real execution traces, not file names, import graphs, or folder conventions.
 - **Line-level granularity.** Changing one line in a 500-line file selects only the tests that executed that specific line.
-- **No false negatives by construction.** If a test never executed a changed line during the reference run, it cannot appear in the prediction — and if it could not have been affected, this is correct.
+- **Conservative where it can't be sure.** Unknown situations — a changed config file, no snapshot, a snapshot too old — run the full suite instead of guessing.
 - **Config-file guard.** Changes to `pyproject.toml`, `conftest.py`, `.coveragerc`, or other configuration files trigger a full run automatically, because their impact cannot be predicted from line coverage alone.
 
 ---
 
 ## Limitations
 
-- The snapshot must be rebuilt when the codebase changes significantly (renamed files, major refactors). covtest detects drift and degrades gracefully: if no snapshot is found within `max_commits`, all tests run.
-- Test files themselves are treated carefully: new test functions added since the snapshot are always included in the prediction.
-- Dynamic code (eval, importlib, metaprogramming) may not be fully captured by static AST analysis.
+- A test is selected only if it executed a changed line in the reference run. Behaviour that coverage cannot see can be missed: code run through `eval`, `importlib` or metaprogramming, files read by anything other than the builtin `open()` (for example `pathlib` or C extensions), and external state such as databases or environment variables. Run your full suite regularly, for example in CI on merge.
+- Snapshots are tied to a commit. If none is found within `max_commits` of `HEAD`, all tests run.
+- New test functions added since the snapshot are always included in the prediction.
+- Only Python source files are tracked. Other files are tracked only if a test opens them through `open()` while the [`covtest.process` plugin](plugins.md#covtestprocess) is active.
+- [Split contexts](configuration.md#split-contexts) need the command-line workflow; the plugins don't handle them.

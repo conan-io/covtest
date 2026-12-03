@@ -1,8 +1,8 @@
 site_name: covtest
 site_description: Coverage-guided test selection for pytest — built for AI-speed iteration
-site_url: https://memsharded.github.io/covtest
-repo_url: https://github.com/memsharded/covtest
-repo_name: memsharded/covtest
+site_url: https://conan-io.github.io/covtest
+repo_url: https://github.com/conan-io/covtest
+repo_name: conan-io/covtest
 copyright: Copyright &copy; 2025 Diego Rodriguez Losada
 
 theme:

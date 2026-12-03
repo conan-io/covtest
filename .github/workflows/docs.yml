@@ -6,13 +6,11 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
-      - "tapes/**"
   push:
     branches: ["main"]
     paths:
       - "docs/**"
       - "mkdocs.yml"
-      - "tapes/**"
 
 jobs:
   build:

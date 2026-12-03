@@ -11,7 +11,7 @@ covtest maps which tests exercise which lines of code, then uses git diffs to pr
 1. **Process** — after a full test run, covtest reads the `.coverage` database and stores a compact test-to-line mapping in a `.covtest` file.
 2. **Predict** — when you make changes, covtest diffs the current working tree against the last processed commit and returns only the tests that cover the modified lines.
 
-The prediction is exact: if a test never executed a changed line, it will not be selected.
+The prediction is line-level and based on real execution data: a test is selected when it executed a changed line. When covtest can't be sure (a changed config file, no snapshot), it runs everything.
 
 ---
 
@@ -41,7 +41,7 @@ The `--cov-context=test` flag is what lets covtest know which test covered which
 covtest process
 ```
 
-This reads `.coverage` and writes `.covtest/<commit>.covtest`.
+This reads `.coverage` and writes `.covtest/<commit>.covtest`. It needs a clean git working tree, so add `.coverage` and `.covtest/` to your `.gitignore`.
 
 ### Step 3 — make some changes, then predict
 
@@ -82,40 +82,27 @@ def pytest_collection_modifyitems(session, config, items):
     return covtest_modifyitems(session, config, items)
 ```
 
-### Process (collect coverage and update snapshot)
+### Process (collect coverage and build the snapshot)
 
 ```bash
-pytest --cov=mypackage --cov-context=test -p covtest.process
+pytest -p covtest.process
 ```
 
-Tracks which files each test opens (`patch_open` fixture) and, after the session, reads `.coverage` and writes an updated `.covtest` snapshot. Requires a clean git commit — aborts with a message if the working tree is dirty.
+Sets `--cov=.` and `--cov-context=test` for you (pass your own `--cov=mypackage` to override), tracks which files each test opens (`patch_open` fixture) and, after the session, reads `.coverage` and writes the `.covtest` snapshot. Requires a clean git commit — it skips saving, with a message, if the working tree is dirty.
 
-### Combined (full automatic mode)
+### Combined
 
 ```bash
-pytest --cov=mypackage --cov-context=test -p covtest.predict -p covtest.process
+pytest -p covtest.predict -p covtest.process
 ```
 
-Predicts which tests to run **and** refreshes the snapshot afterwards in one invocation. Typical usage: run this after merging or rebasing to keep the snapshot current, then use `-p covtest.predict` alone during normal development.
-
-On the first run (no `.covtest` data yet) all tests execute normally.
+Meant for the **first** run: with no snapshot all tests run and the snapshot is created. Once a snapshot exists, `covtest.predict` deselects tests, so refresh snapshots from a full `pytest -p covtest.process` run, or carry one forward with `covtest merge` (below).
 
 ---
 
 ## Split contexts (multi-OS / multi-configuration)
 
-When the same test suite runs on multiple platforms or configurations, you can tag each run with a context name so that covtest tracks them independently.
-
-Pass `--cov-context=<name>` to pytest and the matching `--covtest-context=<name>` to both `covtest process` and `covtest predict` (or the plugin option).
-
-Example `.coveragerc` for a Linux/Windows split:
-
-```ini
-[run]
-context = linux
-```
-
-Predictions for each context are written to `covtests.<context>.tests`.
+When the same test suite runs on several platforms, tag each coverage run with a static context in `.coveragerc` (`[run]` → `context = windows`), combine the `.coverage` files, and run `covtest process` once. `covtest predict` then writes one file per context: `covtests.windows.tests`, `covtests.linux.tests`. Split contexts need the CLI; the plugins don't support them. See the [documentation](https://conan-io.github.io/covtest/configuration/#split-contexts).
 
 ---
 
@@ -126,43 +113,36 @@ In a CI/CD environment every branch has its own coverage snapshot. covtest can p
 **Upload** (in CI, after processing):
 
 ```bash
-covtest upload
+covtest upload   # authenticates with COVTEST_TOKEN, or COVTEST_USER + COVTEST_PASSWORD
 ```
 
 **Download** (automatic) — `covtest predict` and the plugin both pull from the server automatically when `server_url` is configured.
 
-The server protocol is plain HTTP PUT/GET. Any static file server that supports PUT will work (nginx with `dav_methods PUT`, an S3 bucket with a pre-signed URL proxy, etc.).
+The server protocol is plain HTTP PUT/GET. Any server that supports both will work: a JFrog Artifactory generic repository, nginx with `dav_methods PUT`, an S3 bucket behind a pre-signed URL proxy, etc.
 
 ---
 
 ## Configuration
 
-Create `covtest.ini` in the project root (or `test/covtest.ini` / `tests/covtest.ini`):
+Create `covtest.ini` in the project root (or `test/covtest.ini` / `tests/covtest.ini`; parent directories are searched too):
 
 ```ini
 [covtest]
-# How many past commits to search for a .covtest snapshot (default: 20)
+# How many commits back to search for a snapshot (default: 20)
 max_commits = 20
 
-# How long to cache downloaded .covtest files in seconds (default: 3600)
+# Seconds to remember "not found on the server" answers (default: 3600)
 server_cache_ttl = 3600
 
-# Remote server URL for upload/download (optional)
+# Remote server for downloading/uploading snapshots (optional)
 server_url = https://covtest.example.com/myproject
 ```
 
-The `server_url` can also be set in `pyproject.toml`:
-
-```toml
-[tool.covtest]
-server_url = "https://covtest.example.com/myproject"
-```
-
-Or in `pytest.ini` / `setup.cfg` as `covtest_server`.
+Authentication for the server can be set with `COVTEST_TOKEN` (bearer token) or `COVTEST_USER` + `COVTEST_PASSWORD` (basic auth); `COVTEST_URL` overrides `server_url`. Run `covtest config list` to see the effective configuration.
 
 ### Configuration files that force a full run
 
-When any of the following files is modified, covtest cannot safely predict which tests are affected and returns `None` (all tests must run):
+When any of the following files is modified, covtest cannot safely predict which tests are affected, so all tests run:
 
 `requirements*.txt`, `pyproject.toml`, `setup.py`, `setup.cfg`, `pytest.ini`, `tox.ini`, `.coveragerc`, `conftest.py`
 
@@ -171,19 +151,20 @@ When any of the following files is modified, covtest cannot safely predict which
 ## CLI reference
 
 ```
-covtest process [path] [-cf COVTEST_FILE] [-v]
+covtest [-v | -q] <command> [path]
 ```
-Reads `.coverage` in `path` (default: current directory) and writes a `.covtest` snapshot.
 
-```
-covtest predict [path] [-cf COVTEST_FILE]
-```
-Diffs the working tree against the last snapshot and writes affected test IDs to `covtests.tests` (or `covtests.<context>.tests` for split contexts). Exits with code `1` when a config file was changed and all tests must run.
+| Command | Purpose |
+|---------|---------|
+| `process` | Read `.coverage` and write `.covtest/<commit>.covtest` (clean tree required) |
+| `predict` | Write affected test IDs to `.covtest/covtests.tests` (`covtests.<context>.tests` for split contexts). Exit code `1`: a config file changed, run all tests; `-1`: no snapshot |
+| `merge` | Carry the base snapshot forward to the current commit using the `partial.covtest` saved by `pytest -p covtest.predict` |
+| `upload` | Upload the snapshot for the current commit (`--url`, `--token`, `--user`, `--password`) |
+| `diff` | Show which snapshot is used and a `git diff --stat` since then |
+| `config list` | Show the effective configuration and its sources |
+| `debug source PATTERN` / `debug summary` | Inspect which tests cover which lines |
 
-```
-covtest upload [path] [-v]
-```
-Uploads the current snapshot to the configured `server_url`.
+See the [CLI reference](https://conan-io.github.io/covtest/cli/) for all options.
 
 ---
 

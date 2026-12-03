@@ -1,31 +1,48 @@
 # Configuration
 
-## covtest.ini
+covtest works with no configuration. Options are read from a `covtest.ini` file and from environment variables.
 
-Create `covtest.ini` in your project root (or `test/covtest.ini` / `tests/covtest.ini`):
+## covtest.ini
 
 ```ini
 [covtest]
-# How many past commits to search for a snapshot (default: 20)
+# How many commits back to search for a snapshot (default: 20)
 max_commits = 20
 
-# Seconds to cache "not found on server" responses (default: 3600)
+# Seconds to remember "not found on the server" answers (default: 3600)
 server_cache_ttl = 3600
 
-# Remote server URL for upload/download (optional)
+# Remote server for downloading and uploading snapshots (optional)
 server_url = https://covtest.example.com/myproject
+
+# Authentication for the server (optional, prefer environment variables)
+# auth_user = ci-bot
+# auth_password = ...
+# auth_token = ...
 ```
 
-The same options are supported in `pyproject.toml`:
+**Where covtest looks**, in order, using the first file found:
 
-```toml
-[tool.covtest]
-max_commits = 20
-server_cache_ttl = 3600
-server_url = "https://covtest.example.com/myproject"
-```
+1. `<project>/covtest.ini`
+2. `<project>/test/covtest.ini`
+3. `<project>/tests/covtest.ini`
+4. `covtest.ini` in each parent directory, up to the filesystem root
 
-Or in `pytest.ini` / `setup.cfg` as `covtest_server` (for the server URL only).
+Run `covtest config list` to see which file was used and the resulting values.
+
+!!! note
+    covtest does not read `pyproject.toml`, `pytest.ini` or `setup.cfg`. Use `covtest.ini` and the environment variables below.
+
+## Environment variables
+
+Environment variables override `covtest.ini`.
+
+| Variable | Overrides | Description |
+|----------|-----------|-------------|
+| `COVTEST_URL` | `server_url` | Server base URL |
+| `COVTEST_USER` | `auth_user` | Username for HTTP basic auth |
+| `COVTEST_PASSWORD` | `auth_password` | Password for HTTP basic auth |
+| `COVTEST_TOKEN` | `auth_token` | Bearer token (e.g. a JFrog Artifactory access token) |
 
 ---
 
@@ -35,13 +52,13 @@ Or in `pytest.ini` / `setup.cfg` as `covtest_server` (for the server URL only).
 
 **Default:** `20`
 
-How far back in git history covtest searches for a snapshot when none exists for the current commit. If you make 5 commits before refreshing the snapshot, covtest still finds the snapshot 5 commits back and predicts relative to that.
+How many commits back, counting from `HEAD`, covtest searches for a snapshot. If you make 5 commits before refreshing the snapshot, covtest finds the one 5 commits back and predicts relative to it. If none is found within the limit, all tests run.
 
 ```ini
 max_commits = 50
 ```
 
-Increase this in long-running feature branches where the snapshot may be many commits behind.
+Increase it for long-running branches where the snapshot may be many commits behind. A larger value also means more server lookups when [remote caching](remote-caching.md) is enabled.
 
 ---
 
@@ -49,7 +66,7 @@ Increase this in long-running feature branches where the snapshot may be many co
 
 **Default:** `3600` (one hour)
 
-When a commit is checked against the remote server and not found, covtest caches that negative result for this many seconds. This prevents hammering the server on repeated `covtest predict` calls in a session.
+When a commit is looked up on the server and not found, covtest remembers that for this many seconds (in `.covtest/server_not_found.json`), so repeated runs don't query the server for the same commits again.
 
 ```ini
 server_cache_ttl = 7200
@@ -61,66 +78,77 @@ server_cache_ttl = 7200
 
 **Default:** not set
 
-Base URL of the remote covtest server. When set, `covtest predict` (and `-p covtest.predict`) will attempt to download a snapshot for the current commit if none is found locally.
+Base URL of the snapshot server. When set, `covtest predict` and `-p covtest.predict` download the snapshot for the nearest ancestor commit that has one if it isn't available locally, and `covtest upload` pushes to this URL.
 
 ```ini
 server_url = https://covtest.example.com/myproject
 ```
 
-See [Remote caching](remote-caching.md) for server setup.
+See [Remote caching](remote-caching.md).
+
+---
+
+### auth_user, auth_password, auth_token
+
+**Default:** not set
+
+Credentials sent to the server on both download and upload. Use either a token (sent as `Authorization: Bearer ...`) or user and password (HTTP basic auth). If a token is set it takes precedence.
+
+Avoid committing secrets in `covtest.ini`; set `COVTEST_USER`/`COVTEST_PASSWORD` or `COVTEST_TOKEN` in your CI secrets instead.
 
 ---
 
 ## Split contexts
 
-When the same codebase is tested under multiple configurations — different operating systems, Python versions, or feature flags — you can tag each run with a context name so covtest tracks them independently.
+When the same test suite runs under several configurations, for example on different operating systems, you can keep the results apart so that each configuration is predicted separately.
 
-**Step 1 — Tag the coverage run:**
+**1. Tag each coverage run** with a static context in `.coveragerc`:
 
 ```ini
-# .coveragerc  (or pytest.ini [coverage:run] section)
+# .coveragerc on the Windows runner
 [run]
 context = windows
 ```
 
-**Step 2 — Process each run separately:**
-
 ```bash
-# On Windows CI after running the windows test suite
-covtest process --covtest-file=.covtest/windows.covtest
-
-# On Linux CI
-covtest process --covtest-file=.covtest/linux.covtest
+pytest -m windows --cov=. --cov-context=test
 ```
 
-**Step 3 — Predict per context:**
+covtest sees the tests as `windows|mymath_test.py::MyMathTest::test_add`.
+
+**2. Combine the runs** into one `.coverage` file (for example with `coverage combine` after collecting the `.coverage.*` files from each runner), then build a single snapshot:
 
 ```bash
-covtest predict --covtest-file=.covtest/windows.covtest
-# writes .covtest/covtests.windows.tests
-
-covtest predict --covtest-file=.covtest/linux.covtest
-# writes .covtest/covtests.linux.tests
+covtest process
 ```
 
-**Step 4 — Run per context:**
+**3. Predict.** covtest writes one file per context:
+
+```bash
+covtest predict
+# .covtest/covtests.windows.tests
+# .covtest/covtests.linux.tests
+```
+
+**4. Run each context's tests** on the matching runner:
 
 ```bash
 pytest @.covtest/covtests.windows.tests -m windows
 pytest @.covtest/covtests.linux.tests   -m linux
 ```
 
-With the plugin, pass `covtest_context` via a pytest ini option or fixture to route to the right file automatically.
+!!! warning
+    The `-p covtest.predict` plugin compares plain test IDs, so it does not understand context-prefixed IDs. Use `covtest predict` and the generated files when you use split contexts.
 
 ---
 
 ## Config-file guard
 
-When any of the following files is modified, covtest cannot safely predict which tests are affected and skips filtering — all tests run:
+When any of these files changes, covtest cannot tell which tests are affected and runs everything:
 
 ```
 requirements*.txt    pyproject.toml    setup.py    setup.cfg
 pytest.ini           tox.ini           .coveragerc  conftest.py
 ```
 
-`covtest predict` exits with code `1` in this case. The `-p covtest.predict` plugin simply deselects nothing and lets the full suite run.
+The match is on the file name, in any directory. `covtest predict` exits with code `1` and writes no file; the `-p covtest.predict` plugin leaves the collected tests untouched.

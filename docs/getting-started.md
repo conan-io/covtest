@@ -21,6 +21,13 @@ For development use, add it to your project's dev dependencies:
 dev = ["covtest"]
 ```
 
+Add covtest's working files to `.gitignore`. They must not make the working tree look dirty, because snapshots are only saved from a clean commit:
+
+```
+.coverage
+.covtest/
+```
+
 ---
 
 ## Step 1 — Run your full test suite with coverage contexts
@@ -44,23 +51,17 @@ covtest process
 This reads `.coverage` and writes `.covtest/<commit-hash>.covtest` — a compact, gzip-compressed mapping of tests to lines. The commit hash ties the snapshot to the exact revision it was built from.
 
 !!! note
-    `covtest process` must be run on a **clean git commit**. If the working tree is dirty, covtest skips saving the snapshot (it cannot tie the data to a stable reference point).
+    `covtest process` must be run on a **clean git commit**. If the working tree has uncommitted changes, covtest prints a warning and skips saving, because it cannot tie the data to a stable reference point.
 
-![covtest process demo](assets/demo-process.gif)
-
-Add `-v` for per-step timing:
+Typical output (the timings are illustrative, from a large project):
 
 ```
 covtest: processing coverage data
-  extracting coverage data ...
-  extract coverage :   2.3s  (148 files)
-  parsing source files ...
-  parse sources    :  18.4s  (312 files)
-  building coverage mappings ...
-  build mappings   :   8.1s
-  saving snapshot ...
-  save snapshot    :   3.2s  (.covtest/abc1234.covtest)
-  total            :  32.0s
+covtest: extract coverage :   2.3s  (148 files)
+covtest: parse sources    :  18.4s  (312 files)
+covtest: build mappings   :   8.1s
+covtest: save snapshot    :   3.2s  (.covtest/a82a8ec1....covtest)
+covtest: total            :  32.0s
 covtest: done
 ```
 
@@ -80,7 +81,20 @@ covtest predict
 
 covtest diffs the working tree against the snapshot commit and writes the affected test IDs to `.covtest/covtests.tests`:
 
-![covtest predict demo](assets/demo-predict.gif)
+```
+covtest: predicting tests
+covtest: Covtest data found locally for commit a82a8ec1... (0 commit(s) back)
+covtest: Predicted 1 tests
+covtest: Saving file with predicted tests covtests.tests
+covtest: done
+```
+
+```
+$ cat .covtest/covtests.tests
+mymath_test.py::MyMathTest::test_add
+```
+
+Use `covtest diff` to see which snapshot was picked and what changed since, and `covtest debug source 'mymath.py'` to see which tests cover each line of a file.
 
 ---
 
@@ -112,26 +126,30 @@ pytest -p covtest.predict
 
 This filters the collected tests down to only those affected by your changes. If no snapshot exists yet, all tests run normally.
 
-**Predict + process** (after a clean commit — rebuilds the snapshot):
+**Process** (after a clean commit, with the full suite — builds the snapshot):
 
 ```bash
-pytest --cov=mypackage --cov-context=test -p covtest.predict -p covtest.process
+pytest -p covtest.process
 ```
+
+This sets `--cov=.` and `--cov-context=test` for you (pass your own `--cov=mypackage` to override the target) and builds the snapshot when the run ends.
 
 See [Plugins](plugins.md) for permanent `conftest.py` setup.
 
 ---
 
-## Committing the snapshot
+## Keeping the snapshot current
 
-Add `.covtest/` to your repository so that teammates and CI agents start with a snapshot:
+Snapshots belong to a commit, and covtest searches up to [`max_commits`](configuration.md#max_commits) commits back, so it keeps working while the snapshot ages. To refresh it:
 
-```bash
-git add .covtest/
-git commit -m "chore: add covtest snapshot"
-```
+- run the full suite with `pytest -p covtest.process` on a clean commit (typically in CI on your main branch), or
+- after committing changes you tested with `-p covtest.predict`, run [`covtest merge`](cli.md#covtest-merge) to carry the snapshot forward without a full run.
 
-Or use [remote caching](remote-caching.md) to share snapshots without committing them.
+---
+
+## Sharing snapshots
+
+Don't commit `.covtest/`: a snapshot is named after a commit hash, so it can't be part of that commit, and committing it would make later runs see a dirty tree. To give teammates and CI agents a snapshot on a fresh checkout, use [remote caching](remote-caching.md): CI builds the snapshot and runs `covtest upload`, and `covtest predict` downloads the nearest one automatically.
 
 ---
 
@@ -139,4 +157,5 @@ Or use [remote caching](remote-caching.md) to share snapshots without committing
 
 - [How it works](concepts.md) — understand the prediction algorithm
 - [Plugins](plugins.md) — wire covtest permanently into your workflow
-- [Configuration](configuration.md) — tune `max_commits`, split contexts, server URL
+- [CLI reference](cli.md) — every command, including `merge`, `diff` and `debug`
+- [Configuration](configuration.md) — `covtest.ini`, environment variables, split contexts

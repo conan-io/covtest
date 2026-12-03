@@ -10,7 +10,8 @@
   max-width: 1200px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr): without it a long terminal line widens its column and squeezes the text */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 4rem;
   align-items: center;
 }
@@ -138,7 +139,8 @@
   color: #e2e8f0;
   opacity: 0;
   animation: ct-fadein 0.25s ease forwards;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .ct-terminal__line--dim   { color: #7986cb; }
@@ -189,7 +191,7 @@
 
 .ct-demo-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 2.5rem;
 }
 
@@ -239,17 +241,26 @@
   padding: 0 1.4rem 1.2rem;
 }
 
-.ct-demo-card__gif {
+.ct-demo-card__output {
   border-top: 1px solid var(--md-default-fg-color--lightest);
   background: #0f0f1a;
   line-height: 0;
 }
 
-.ct-demo-card__gif img {
-  width: 100%;
-  height: auto;
-  display: block;
+.ct-demo-card__output pre {
+  margin: 0;
+  padding: 1rem 1.4rem;
+  background: transparent;
+  line-height: 1.6;
+  overflow-x: auto;
 }
+
+.ct-demo-card__output pre code {
+  color: #e2e8f0;
+  background: transparent;
+  font-size: 0.78rem;
+}
+
 
 
 /* ─── Pillars ───────────────────────────────────────────────────────────────── */

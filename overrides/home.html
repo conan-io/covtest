@@ -31,14 +31,12 @@
         <div class="ct-terminal__body">
           <div class="ct-terminal__line ct-terminal__line--delay-0"><span class="ct-prompt">$</span> pytest -p covtest.predict</div>
           <div class="ct-terminal__line ct-terminal__line--delay-1"><span class="ct-info">covtest:</span> predicting tests</div>
-          <div class="ct-terminal__line ct-terminal__line--delay-2 ct-terminal__line--dim">  load snapshot    :   2.9s</div>
-          <div class="ct-terminal__line ct-terminal__line--delay-3 ct-terminal__line--dim">  compute diff     :   0.2s  (1 file, 3 lines changed)</div>
-          <div class="ct-terminal__line ct-terminal__line--delay-4 ct-terminal__line--dim">  select tests     :   0.1s  (2 tests selected)</div>
-          <div class="ct-terminal__line ct-terminal__line--delay-5"><span class="ct-info">covtest:</span> selected 2 test(s)</div>
-          <div class="ct-terminal__line ct-terminal__line--delay-6"><span class="ct-prompt">$</span> pytest @.covtest/covtests.tests</div>
-          <div class="ct-terminal__line ct-terminal__line--delay-7 ct-terminal__line--pass">.. [100%]</div>
-          <div class="ct-terminal__line ct-terminal__line--delay-8 ct-terminal__line--pass">2 passed in 1.3s</div>
-          <div class="ct-terminal__line ct-terminal__line--delay-9 ct-terminal__line--muted"># full suite: 4 847 tests, 6m 14s</div>
+          <div class="ct-terminal__line ct-terminal__line--delay-2 ct-terminal__line--dim"><span class="ct-info">covtest:</span> Covtest data found locally for commit a82a8ec1... (0 commit(s) back)</div>
+          <div class="ct-terminal__line ct-terminal__line--delay-3"><span class="ct-info">covtest:</span> selected 1 test(s)</div>
+          <div class="ct-terminal__line ct-terminal__line--delay-4 ct-terminal__line--dim">collected 2 items / 1 deselected / 1 selected</div>
+          <div class="ct-terminal__line ct-terminal__line--delay-5 ct-terminal__line--pass">. [100%]</div>
+          <div class="ct-terminal__line ct-terminal__line--delay-6 ct-terminal__line--pass">1 passed, 1 deselected in 0.38s</div>
+        </div>
         </div>
       </div>
     </div>
@@ -53,9 +51,8 @@
       <div class="ct-pillar__icon">⚡</div>
       <h3 class="ct-pillar__title">Seconds, not minutes</h3>
       <p class="ct-pillar__body">
-        Select 2 tests from 5 000 in under 4 seconds.
-        CI queues shrink. Developer feedback loops close.
-        The bottleneck moves back to where it belongs — your code.
+        Prediction is a snapshot lookup and a git diff — no test has to run
+        to decide which tests to run. CI queues shrink and feedback loops close.
       </p>
     </div>
 
@@ -71,14 +68,83 @@
 
     <div class="ct-pillar">
       <div class="ct-pillar__icon">🎯</div>
-      <h3 class="ct-pillar__title">No false negatives</h3>
+      <h3 class="ct-pillar__title">Grounded in real coverage</h3>
       <p class="ct-pillar__body">
-        Prediction is line-level, derived from real coverage data.
-        If a test never executed a changed line, it is not selected — ever.
-        Safety comes from data, not heuristics.
+        Prediction is line-level, derived from real execution traces,
+        not file names or import guesses. When covtest can't be sure —
+        a changed config file, no snapshot — it runs everything.
       </p>
     </div>
 
+  </div>
+</section>
+
+
+<section class="ct-alpha">
+  <div class="ct-alpha__inner">
+    <div class="ct-alpha__badge">Alpha</div>
+    <div class="ct-alpha__text">
+      <h2 class="ct-alpha__title">covtest is in alpha — your feedback is welcome</h2>
+      <p class="ct-alpha__body">
+        The core workflow is in place, but the CLI, configuration and snapshot
+        format may still change before 1.0. Found a bug, hit a surprising
+        prediction, or have an idea? Please tell us.
+      </p>
+    </div>
+    <a href="https://github.com/conan-io/covtest/issues" class="ct-btn ct-btn--primary">Open a GitHub issue</a>
+  </div>
+</section>
+
+<section class="ct-demos">
+  <div class="ct-demos__inner">
+
+    <h2 class="ct-demos__heading">See it in action</h2>
+
+    <div class="ct-demo-grid">
+
+      <div class="ct-demo-card">
+        <h3 class="ct-demo-card__title">
+          <span class="ct-demo-card__step">01</span>
+          Build the snapshot
+        </h3>
+        <p class="ct-demo-card__desc">
+          Run your full suite once with coverage contexts.
+          <code>covtest process</code> reads the data and stores a compact snapshot
+          tied to the current commit (or let <code>pytest -p covtest.process</code> do both).
+        </p>
+        <div class="ct-demo-card__output">
+          <pre><code>$ pytest --cov=. --cov-context=test
+$ covtest process
+covtest: processing coverage data
+covtest: extract coverage :   2.3s  (148 files)
+covtest: parse sources    :  18.4s  (312 files)
+covtest: build mappings   :   8.1s
+covtest: save snapshot    :   3.2s
+covtest: done</code></pre>
+        </div>
+      </div>
+
+      <div class="ct-demo-card">
+        <h3 class="ct-demo-card__title">
+          <span class="ct-demo-card__step">02</span>
+          Predict on every change
+        </h3>
+        <p class="ct-demo-card__desc">
+          Edit a file, run <code>covtest predict</code> (or <code>pytest -p covtest.predict</code>).
+          Only the tests that cover the changed lines are selected — in seconds.
+        </p>
+        <div class="ct-demo-card__output">
+          <pre><code>$ covtest predict
+covtest: predicting tests
+covtest: Predicted 1 tests
+covtest: Saving file with predicted tests covtests.tests
+covtest: done
+$ pytest @.covtest/covtests.tests
+1 passed in 0.04s</code></pre>
+        </div>
+      </div>
+
+    </div>
   </div>
 </section>
 

@@ -20,5 +20,5 @@ def load(filepath):
 
 def save(filepath, content):
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
-    with open(filepath, "w") as f:
+    with open(filepath, "w", newline="\n") as f:
         f.write(content)

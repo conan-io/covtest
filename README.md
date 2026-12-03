@@ -190,7 +190,10 @@ Uploads the current snapshot to the configured `server_url`.
 ## Running covtest's own tests
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev]"   # required: the tests spawn pytest subprocesses that import covtest
+
+# Everything except the benchmarks
+pytest
 
 # Fast: unit + integration
 pytest test/unittest test/integration

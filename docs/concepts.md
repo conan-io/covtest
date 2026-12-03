@@ -78,13 +78,26 @@ If a snapshot is not available locally, covtest can fetch it from a [remote serv
 
 ## Incremental snapshots
 
-Rebuilding a snapshot needs a full run of the suite, which is exactly what covtest is trying to avoid. Instead you can carry a snapshot forward:
+A snapshot normally comes from a full run of the suite. `covtest merge` lets you carry a snapshot forward instead, without re-running everything:
 
 1. Make changes and run `pytest -p covtest.predict`. Besides selecting tests, the plugin saves `.covtest/partial.covtest` when the tree is dirty.
 2. Commit.
 3. Run `covtest merge`. covtest takes the base snapshot, remaps its line numbers across the diff up to `HEAD`, and saves it as the snapshot of the new commit.
 
 Line numbers of modified, inserted and deleted lines are adjusted; entries for deleted files are dropped. See [`covtest merge`](cli.md#covtest-merge).
+
+### Do you need it?
+
+Probably not at first. A common and recommended setup is:
+
+- **Pull requests:** use covtest to run only the affected tests, which is where most of the time is saved.
+- **After merge to the main branch:** run the **full** build, with coverage contexts, and publish the new snapshot. Because the full coverage is computed again on every merge, there is nothing to carry forward.
+
+Incremental snapshots only matter if you also apply the optimization to the main-branch builds after a merge. In that case those builds run only part of the suite, so they can't produce a complete snapshot by themselves, and `covtest merge` keeps the snapshot up to date from the base snapshot and the partial run.
+
+### Still run the full build regularly
+
+Even when you merge incrementally, run the full suite regularly, for example nightly or on a schedule, and publish a fresh snapshot from it. A merge remaps the coverage that was already recorded; it does not observe how the new code executes, so the snapshot gradually drifts from reality. No coverage-based selection can see everything either (see [Limitations](#limitations)). A regular full build resets the snapshot to real data and catches anything the selection missed.
 
 ---
 

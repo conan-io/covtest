@@ -263,6 +263,66 @@
 
 
 
+/* ─── Alpha notice ───────────────────────────────────────────────────────────── */
+
+.ct-alpha {
+  padding: 0 1.5rem 3rem;
+}
+
+.ct-alpha__inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem 2rem;
+  border: 1px solid rgba(124, 77, 255, 0.45);
+  border-left-width: 5px;
+  border-radius: 10px;
+  background: rgba(124, 77, 255, 0.08);
+}
+
+.ct-alpha__badge {
+  flex: none;
+  background: #7c4dff;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.9rem;
+  border-radius: 2rem;
+}
+
+.ct-alpha__text {
+  flex: 1;
+}
+
+.ct-alpha__title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0 0 0.3rem;
+}
+
+.ct-alpha__body {
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--md-default-fg-color--light);
+  margin: 0;
+}
+
+.ct-alpha .ct-btn {
+  flex: none;
+}
+
+@media (max-width: 768px) {
+  .ct-alpha__inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+
 /* ─── Pillars ───────────────────────────────────────────────────────────────── */
 
 .ct-pillars {

@@ -140,10 +140,15 @@ See [Plugins](plugins.md) for permanent `conftest.py` setup.
 
 ## Keeping the snapshot current
 
-Snapshots belong to a commit, and covtest searches up to [`max_commits`](configuration.md#max_commits) commits back, so it keeps working while the snapshot ages. To refresh it:
+Snapshots belong to a commit, and covtest searches up to [`max_commits`](configuration.md#max_commits) commits back, so it keeps working while the snapshot ages.
 
-- run the full suite with `pytest -p covtest.process` on a clean commit (typically in CI on your main branch), or
-- after committing changes you tested with `-p covtest.predict`, run [`covtest merge`](cli.md#covtest-merge) to carry the snapshot forward without a full run.
+The recommended setup:
+
+- **Pull requests:** run only the affected tests with `pytest -p covtest.predict`.
+- **After merge to your main branch:** run the **full** suite on the clean commit with `pytest -p covtest.process` (typically in CI) and [upload](remote-caching.md) the new snapshot. This recomputes the full coverage every time, so you don't need anything else.
+- **Regularly:** keep running the full build even if you later optimize more of your pipeline. It is what keeps the snapshot grounded in real execution data.
+
+If you also apply the optimization to the main-branch builds after a merge, those builds can't produce a complete snapshot. Use [`covtest merge`](cli.md#covtest-merge) there to carry the snapshot forward, and still run a full build regularly. See [Incremental snapshots](concepts.md#incremental-snapshots).
 
 ---
 

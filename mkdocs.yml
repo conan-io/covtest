@@ -3,7 +3,7 @@ site_description: Coverage-guided test selection for pytest — built for AI-spe
 site_url: https://conan-io.github.io/covtest
 repo_url: https://github.com/conan-io/covtest
 repo_name: conan-io/covtest
-copyright: Copyright &copy; 2025 Diego Rodriguez Losada
+copyright: Copyright &copy; 2026 JFrog Ltd.
 
 theme:
   name: material
@@ -42,6 +42,7 @@ nav:
   - Getting started: getting-started.md
   - Plugins:
       - Overview: plugins.md
+  - FAQ: faq.md
   - Reference:
       - CLI: cli.md
       - Configuration: configuration.md

@@ -1,0 +1,3 @@
+# Always LF, on every platform, for everything git treats as text. Without this, git for
+# Windows (core.autocrlf=true) wants to check files out with CRLF, and warns that it will.
+* text=auto eol=lf

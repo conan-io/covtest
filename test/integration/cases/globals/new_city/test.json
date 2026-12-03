@@ -1,0 +1,5 @@
+{
+  "tests": [
+    "data_test.py::test_cities"
+  ]
+}

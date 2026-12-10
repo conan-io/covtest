@@ -1,39 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
-         <loc>https://conan-io.github.io/covtest/</loc>
-         <lastmod>2026-12-03</lastmod>
+         <loc>https://covtest.conan.io/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://conan-io.github.io/covtest/cli/</loc>
-         <lastmod>2026-12-03</lastmod>
+         <loc>https://covtest.conan.io/cli/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://conan-io.github.io/covtest/concepts/</loc>
-         <lastmod>2026-12-03</lastmod>
+         <loc>https://covtest.conan.io/concepts/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://conan-io.github.io/covtest/configuration/</loc>
-         <lastmod>2026-12-03</lastmod>
+         <loc>https://covtest.conan.io/configuration/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://conan-io.github.io/covtest/faq/</loc>
-         <lastmod>2026-12-03</lastmod>
+         <loc>https://covtest.conan.io/faq/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://conan-io.github.io/covtest/getting-started/</loc>
-         <lastmod>2026-12-03</lastmod>
+         <loc>https://covtest.conan.io/getting-started/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://conan-io.github.io/covtest/license/</loc>
-         <lastmod>2026-12-03</lastmod>
+         <loc>https://covtest.conan.io/license/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://conan-io.github.io/covtest/plugins/</loc>
-         <lastmod>2026-12-03</lastmod>
+         <loc>https://covtest.conan.io/plugins/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://conan-io.github.io/covtest/remote-caching/</loc>
-         <lastmod>2026-12-03</lastmod>
+         <loc>https://covtest.conan.io/remote-caching/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
 </urlset>

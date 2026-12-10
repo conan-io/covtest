@@ -1,5 +1,6 @@
 import builtins
 import os
+import sys
 
 import pytest
 
@@ -18,6 +19,22 @@ def _covtest_level(config):
     return INFO
 
 
+def _select_coverage_core():
+    """On Python 3.14+ coverage.py defaults to the "sysmon" core, which only records a line
+    for the first test that runs it, so --cov-context=test loses contexts (covtest issue #1,
+    coveragepy#2200). Pick a core that records them, unless the user chose one explicitly.
+    It must happen before pytest-cov creates its Coverage object.
+    """
+    if sys.version_info < (3, 14) or "COVERAGE_CORE" in os.environ:
+        return
+    try:
+        from coverage.tracer import CTracer  # noqa: F401
+        core = "ctrace"
+    except ImportError:  # e.g. no C extension for this build
+        core = "pytrace"
+    os.environ["COVERAGE_CORE"] = core
+
+
 @pytest.hookimpl(wrapper=True)
 def pytest_load_initial_conftests(early_config, parser, args):
     """Auto-set --cov=. and --cov-context=test defaults when not supplied.
@@ -27,6 +44,7 @@ def pytest_load_initial_conftests(early_config, parser, args):
     all non-wrappers regardless of registration order, so we can mutate the
     namespace before pytest-cov's hook runs (on yield).
     """
+    _select_coverage_core()
     try:
         ns = early_config.known_args_namespace
         if not ns.cov_source:

@@ -40,6 +40,8 @@ pytest --cov=mypackage --cov-context=test
 
 The `--cov-context=test` flag is what lets covtest know which test covered which line.
 
+> **Python 3.14+:** coverage.py defaults to its `sysmon` core, which records a line shared by several tests for only the first one, so `covtest predict` can skip tests. Run the suite with `COVERAGE_CORE=ctrace` (or `[run] core = ctrace` in your coverage config). The `covtest.process` pytest plugin does this for you.
+
 ### Step 2 — process the coverage data
 
 ```bash

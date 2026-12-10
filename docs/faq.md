@@ -47,6 +47,10 @@ covtest looks back up to [`max_commits`](configuration.md#max_commits) commits (
 
 Changes to `requirements*.txt`, `pyproject.toml`, `setup.py`, `setup.cfg`, `pytest.ini`, `tox.ini`, `.coveragerc` or `conftest.py`. See [Config-file guard](configuration.md#config-file-guard).
 
+## Why does `covtest process` warn about the `sysmon` core?
+
+On Python 3.14, coverage.py measures with `sysmon` by default. With `--cov-context=test` that core records a line shared by several tests for only the first one, so `covtest predict` can deselect tests that should run. Use the `covtest.process` plugin (it selects `ctrace` for you), or set `COVERAGE_CORE=ctrace` / `[run] core = ctrace`. If you already did, the warning is safe to ignore. See [issue 1](https://github.com/conan-io/covtest/issues/1).
+
 ## Can I use covtest without pytest-cov?
 
 No. covtest reads the database that `pytest-cov` writes with `--cov-context=test`. The `covtest.process` plugin sets `--cov=.` and that context for you when `pytest-cov` is installed.

@@ -40,6 +40,9 @@ pytest --cov=mypackage --cov-context=test
 
 Replace `mypackage` with the name of the package you want to track. You can also use `--cov=.` to cover everything.
 
+!!! warning "Python 3.14+"
+    coverage.py uses its `sysmon` core by default on Python 3.14, which records a line shared by several tests for only the first one, so `covtest predict` can skip tests. Run the command above with `COVERAGE_CORE=ctrace` (or set `core = ctrace` under `[run]` in your coverage config). The [`covtest.process` plugin](plugins.md) selects it for you. `covtest process` prints a warning if it cannot tell that a safe core was used.
+
 ---
 
 ## Step 2 — Build the snapshot

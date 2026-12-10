@@ -102,7 +102,7 @@ Meant for the **first** run: with no snapshot all tests run and the snapshot is 
 
 ## Split contexts (multi-OS / multi-configuration)
 
-When the same test suite runs on several platforms, tag each coverage run with a static context in `.coveragerc` (`[run]` → `context = windows`), combine the `.coverage` files, and run `covtest process` once. `covtest predict` then writes one file per context: `covtests.windows.tests`, `covtests.linux.tests`. Split contexts need the CLI; the plugins don't support them. See the [documentation](https://conan-io.github.io/covtest/configuration/#split-contexts).
+When the same test suite runs on several platforms, tag each coverage run with a static context in `.coveragerc` (`[run]` → `context = windows`), combine the `.coverage` files, and run `covtest process` once. `covtest predict` then writes one file per context: `covtests.windows.tests`, `covtests.linux.tests`. Split contexts need the CLI; the plugins don't support them. See [docs/configuration.md](docs/configuration.md#split-contexts).
 
 ---
 
@@ -164,7 +164,7 @@ covtest [-v | -q] <command> [path]
 | `config list` | Show the effective configuration and its sources |
 | `debug source PATTERN` / `debug summary` | Inspect which tests cover which lines |
 
-See the [CLI reference](https://conan-io.github.io/covtest/cli/) for all options.
+See [docs/cli.md](docs/cli.md) for all options.
 
 ---
 

@@ -1,6 +1,6 @@
 site_name: covtest
 site_description: Coverage-guided test selection for pytest — built for AI-speed iteration
-site_url: https://conan-io.github.io/covtest
+site_url: https://covtest.conan.io/
 repo_url: https://github.com/conan-io/covtest
 repo_name: conan-io/covtest
 copyright: Copyright &copy; 2026 JFrog Ltd.

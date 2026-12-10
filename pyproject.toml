@@ -42,7 +42,9 @@ docs = [
 ]
 
 [project.urls]
+Documentation = "https://covtest.conan.io"
 Repository = "https://github.com/conan-io/covtest"
+Issues = "https://github.com/conan-io/covtest/issues"
 
 [project.scripts]
 covtest = "covtest.cli:main"

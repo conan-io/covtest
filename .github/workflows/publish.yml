@@ -1,14 +1,21 @@
 name: Publish to PyPI
 
+# Release: push a tag "vX.Y.Z" that matches `version` in pyproject.toml.
+# Dry run: start this workflow manually (Actions tab > Run workflow) to publish
+# to TestPyPI instead. Both use PyPI Trusted Publishing, so no API tokens are stored.
+
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 jobs:
   build:
     name: Build distribution
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - uses: actions/checkout@v4
@@ -17,11 +24,28 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Read package version
+        id: version
+        run: |
+          VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if [ "${GITHUB_REF_NAME}" != "v${{ steps.version.outputs.version }}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match pyproject.toml version ${{ steps.version.outputs.version }}"
+            exit 1
+          fi
+
       - name: Install build tools
-        run: pip install build
+        run: pip install build twine
 
       - name: Build
         run: python -m build
+
+      - name: Check distribution metadata
+        run: twine check dist/*
 
       - name: Upload distribution artifact
         uses: actions/upload-artifact@v4
@@ -29,8 +53,30 @@ jobs:
           name: dist
           path: dist/
 
+  publish-testpypi:
+    name: Publish to TestPyPI (manual dry run)
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write  # required for Trusted Publishing
+
+    steps:
+      - name: Download distribution artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
   publish:
     name: Publish to PyPI
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     environment: pypi
@@ -46,3 +92,27 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+
+  verify:
+    name: Verify the published package installs
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install from PyPI and run the CLI
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          python -m venv /tmp/venv
+          # The new release can take a moment to appear on the index, so retry.
+          for i in 1 2 3 4 5 6; do
+            /tmp/venv/bin/pip install --no-cache-dir "covtest==${VERSION}" && break
+            echo "covtest ${VERSION} not available yet, retrying..."
+            sleep 20
+          done
+          /tmp/venv/bin/covtest --help
+          /tmp/venv/bin/python -c "import covtest, covtest.predict, covtest.process"

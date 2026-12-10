@@ -102,6 +102,16 @@ def test_contexts(case):
     """
     pass
 
+@pytest.mark.parametrize("case", collect_cases("shared_line"), ids=os.path.basename)
+def test_shared_line(prepare_case, case):
+    """A line executed by two tests must be attributed to both of them. On Python 3.14
+    coverage.py defaults to the "sysmon" core, which records the line only for the first
+    test when contexts are switched with pytest-cov's --cov-context=test (see
+    https://github.com/conan-io/covtest/issues/1), so the second test is not predicted."""
+    case_folder, base_commit = prepare_case("shared_line")
+    change_and_predict(case, case_folder, base_commit)
+
+
 
 @pytest.mark.parametrize("case", collect_cases("insert_scope"), ids=os.path.basename)
 def test_insert_scope(prepare_case, case):

@@ -1,0 +1,6 @@
+{
+    "tests": [
+      "mymath_test.py::test_negative",
+      "mymath_test.py::test_positive"
+    ]
+}

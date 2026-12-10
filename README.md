@@ -4,6 +4,11 @@
 
 covtest maps which tests exercise which lines of code, then uses git diffs to predict the minimal set of tests that need to run. In large projects this can reduce CI time from minutes to seconds.
 
+> **Status:** alpha. Feedback is welcome.
+
+- **User documentation:** <https://covtest.conan.io>
+- **Support:** open a ticket in [GitHub issues](https://github.com/conan-io/covtest/issues) in this repository.
+
 ---
 
 ## How it works

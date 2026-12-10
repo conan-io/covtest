@@ -1,0 +1,34 @@
+# covtest
+
+> Coverage-guided test selection for pytest. covtest records which tests
+> execute which lines (pytest-cov data with `--cov-context=test`), stores that
+> map as a snapshot tied to a git commit, and diffs the working tree against
+> that commit to run only the tests affected by a change. When it cannot be
+> sure (no snapshot, a changed config file) it runs all tests.
+
+**Notes for AI agents**
+
+- Dev loop: `pytest -p covtest.predict` runs only the affected tests. With no snapshot it runs all of them.
+- Build a snapshot on a clean commit with the full suite: `pytest -p covtest.process`. It sets `--cov=.` and `--cov-context=test`. Do not add `-p covtest.predict` once a snapshot exists, because the snapshot would come from a partial run.
+- `.coverage` and `.covtest/` must be in `.gitignore`. With a dirty working tree, including untracked files, no snapshot is saved.
+- Changes to `conftest.py`, `pyproject.toml`, `setup.py`, `setup.cfg`, `pytest.ini`, `tox.ini`, `.coveragerc` or `requirements*.txt` make covtest run all tests.
+- `covtest predict` writes test IDs to `.covtest/covtests.tests`. Exit code `1` means a config file changed and all tests must run, `-1` means no snapshot. An empty prediction writes no file and leaves the previous one in place, so check the exit code or use the plugin.
+- Python 3.14: coverage.py's default `sysmon` core loses tests that share a line. `covtest.process` selects `ctrace`. Without the plugin, set `COVERAGE_CORE=ctrace`.
+- `covtest diff` shows which snapshot is used and what changed since. `covtest debug source 'path/to/file.py'` shows which tests cover each line.
+- Selection is based on coverage, so behaviour coverage cannot see (external services, dynamic code) can be missed. Run the full suite before merging.
+
+## Docs
+
+- [How it works](https://covtest.conan.io/concepts/): process and predict phases, snapshot format, incremental snapshots, limitations
+- [Getting started](https://covtest.conan.io/getting-started/): install, first snapshot and prediction, keeping snapshots current
+- [Plugins](https://covtest.conan.io/plugins/): the `covtest.predict` and `covtest.process` pytest plugins and `conftest.py` setup
+- [CLI](https://covtest.conan.io/cli/): `process`, `predict`, `merge`, `upload`, `diff`, `config list`, `debug`
+- [Configuration](https://covtest.conan.io/configuration/): `covtest.ini`, environment variables, config files that force a full run, split contexts
+- [Remote caching](https://covtest.conan.io/remote-caching/): share snapshots between CI and developers over HTTP
+- [FAQ](https://covtest.conan.io/faq/): comparison with pytest-testmon, troubleshooting
+
+## Source
+
+- [GitHub](https://github.com/conan-io/covtest)
+- [PyPI](https://pypi.org/project/covtest/)
+- [Full docs as plain text](https://covtest.conan.io/llms-full.txt)

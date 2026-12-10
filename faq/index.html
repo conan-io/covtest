@@ -691,6 +691,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#why-does-covtest-process-warn-about-the-sysmon-core" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does covtest process warn about the sysmon core?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#can-i-use-covtest-without-pytest-cov" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -979,6 +990,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#why-does-covtest-process-warn-about-the-sysmon-core" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does covtest process warn about the sysmon core?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#can-i-use-covtest-without-pytest-cov" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1092,6 +1114,8 @@
 <p>covtest looks back up to <a href="../configuration/#max_commits"><code>max_commits</code></a> commits (default 20) from <code>HEAD</code>. Older than that, all tests run. Refresh the snapshot from CI on your main branch, or use <a href="../cli/#covtest-merge"><code>covtest merge</code></a>.</p>
 <h2 id="which-files-make-covtest-run-everything">Which files make covtest run everything?</h2>
 <p>Changes to <code>requirements*.txt</code>, <code>pyproject.toml</code>, <code>setup.py</code>, <code>setup.cfg</code>, <code>pytest.ini</code>, <code>tox.ini</code>, <code>.coveragerc</code> or <code>conftest.py</code>. See <a href="../configuration/#config-file-guard">Config-file guard</a>.</p>
+<h2 id="why-does-covtest-process-warn-about-the-sysmon-core">Why does <code>covtest process</code> warn about the <code>sysmon</code> core?</h2>
+<p>On Python 3.14, coverage.py measures with <code>sysmon</code> by default. With <code>--cov-context=test</code> that core records a line shared by several tests for only the first one, so <code>covtest predict</code> can deselect tests that should run. Use the <code>covtest.process</code> plugin (it selects <code>ctrace</code> for you), or set <code>COVERAGE_CORE=ctrace</code> / <code>[run] core = ctrace</code>. If you already did, the warning is safe to ignore. See <a href="https://github.com/conan-io/covtest/issues/1">issue 1</a>.</p>
 <h2 id="can-i-use-covtest-without-pytest-cov">Can I use covtest without pytest-cov?</h2>
 <p>No. covtest reads the database that <code>pytest-cov</code> writes with <code>--cov-context=test</code>. The <code>covtest.process</code> plugin sets <code>--cov=.</code> and that context for you when <code>pytest-cov</code> is installed.</p>
 

@@ -1111,6 +1111,10 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>pytest<span class="w"> </span>--cov<span class="o">=</span>mypackage<span class="w"> </span>--cov-context<span class="o">=</span><span class="nb">test</span>
 </code></pre></div>
 <p>Replace <code>mypackage</code> with the name of the package you want to track. You can also use <code>--cov=.</code> to cover everything.</p>
+<div class="admonition warning">
+<p class="admonition-title">Python 3.14+</p>
+<p>coverage.py uses its <code>sysmon</code> core by default on Python 3.14, which records a line shared by several tests for only the first one, so <code>covtest predict</code> can skip tests. Run the command above with <code>COVERAGE_CORE=ctrace</code> (or set <code>core = ctrace</code> under <code>[run]</code> in your coverage config). The <a href="../plugins/"><code>covtest.process</code> plugin</a> selects it for you. <code>covtest process</code> prints a warning if it cannot tell that a safe core was used.</p>
+</div>
 <hr />
 <h2 id="step-2-build-the-snapshot">Step 2 — Build the snapshot</h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>covtest<span class="w"> </span>process

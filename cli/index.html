@@ -1136,7 +1136,7 @@
 <p><strong>Notes:</strong></p>
 <ul>
 <li><code>.coverage</code> must have been produced with <code>--cov-context=test</code>.</li>
-<li>On Python 3.14+, produce it with <code>COVERAGE_CORE=ctrace</code> (or <code>[run] core = ctrace</code>), or through the <code>covtest.process</code> plugin. coverage.py's default <code>sysmon</code> core loses test contexts for lines shared by several tests, and <code>.coverage</code> does not record which core was used, so <code>covtest process</code> prints a warning unless <code>COVERAGE_CORE</code> is <code>ctrace</code> or <code>pytrace</code>.</li>
+<li>On Python 3.14+, produce it with <code>COVERAGE_CORE=ctrace</code> (or <code>[run] core = ctrace</code>), or through the <code>covtest.process</code> plugin. coverage.py's default <code>sysmon</code> core loses test contexts for lines shared by several tests. <code>.coverage</code> does not record which core was used, so the plugin leaves a flag file, <code>.covtest/plugin_run</code>; without it, <code>covtest process</code> warns when <code>COVERAGE_CORE</code> and <code>[run] core</code> don't select <code>ctrace</code> or <code>pytrace</code>.</li>
 <li>The snapshot is named after the current <code>HEAD</code> commit, so the working tree must be <strong>clean</strong>. If it has uncommitted changes, covtest still analyses the data but prints <code>Covtest not storing data because repo is dirty</code> and does not save. Add <code>.coverage</code> and <code>.covtest/</code> to <code>.gitignore</code>, otherwise they make the tree dirty.</li>
 <li>Only files inside the project directory are recorded. Virtual environments and installed packages are skipped.</li>
 <li>Returns <code>-1</code> if <code>.coverage</code> is missing or unreadable.</li>

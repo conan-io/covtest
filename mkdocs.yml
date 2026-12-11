@@ -55,6 +55,9 @@ extra_css:
 plugins:
   - search
 
+hooks:
+  - docs/hooks.py
+
 markdown_extensions:
   - admonition
   - pymdownx.details

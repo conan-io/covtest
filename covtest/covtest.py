@@ -13,7 +13,7 @@ from covtest.diff import diff
 from covtest.errors import CovTestException
 from covtest.util.git import git_commits, git_diff, git_dirty
 from covtest.output import out_verbose, out_info, out_warning
-from covtest.util.files import load, save
+from covtest.util.files import load, save, chdir
 
 COVTEST_FOLDER = ".covtest"
 
@@ -174,17 +174,45 @@ def extract_tests(folder, filename):
     return file_tests[:idx]
 
 
-def _warn_if_sysmon_core():
+PLUGIN_FLAG = "plugin_run"
+_SAFE_CORES = ("ctrace", "pytrace")
+
+
+def read_configured_core(folder):
+    """The "[run] core" of the coverage config found in folder, or None if unset/unreadable"""
+    try:
+        from coverage.config import read_coverage_config
+        with chdir(folder):
+            config = read_coverage_config(config_file=True, warn=lambda *a, **k: None)
+        return getattr(config, "core", None)
+    except Exception:
+        return None
+
+
+def flag_plugin_run(folder):
+    """Called by the plugin: flags that the covtest plugin drove this coverage run, so a
+    context-safe core was guaranteed. .coverage does not record which core was used."""
+    path = os.path.join(folder, COVTEST_FOLDER, PLUGIN_FLAG)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    save(path, "covtest.process plugin ran: coverage core is safe for --cov-context=test\n")
+
+
+def _warn_if_sysmon_core(folder):
     """On Python 3.14+ coverage.py defaults to the "sysmon" core, which loses test contexts for
-    lines shared by several tests. The covtest.process plugin selects another core; a plain
-    "pytest --cov" run does not, and the .coverage file doesn't record which core was used."""
-    if sys.version_info < (3, 14) or os.environ.get("COVERAGE_CORE") in ("ctrace", "pytrace"):
+    lines shared by several tests. The covtest.process plugin never leaves it in place and
+    leaves a flag file. Without the flag (plain "pytest --cov" run) the core is unknown:
+    guess from the environment, the coverage config and the running Python."""
+    if os.path.exists(os.path.join(folder, COVTEST_FOLDER, PLUGIN_FLAG)):
         return
-    out_warning("Python 3.14+ measures coverage with the 'sysmon' core by default, which can "
-                "record a line shared by several tests for only the first one, so 'covtest "
-                "predict' may skip tests. Run the suite with '-p covtest.process' or set "
-                "COVERAGE_CORE=ctrace (or '[run] core = ctrace'). If you already did, ignore "
-                "this warning. See https://github.com/conan-io/covtest/issues/1")
+    core = os.environ.get("COVERAGE_CORE") or read_configured_core(folder)
+    if core in _SAFE_CORES or (core != "sysmon" and sys.version_info < (3, 14)):
+        return
+    out_warning("coverage may have been measured with the 'sysmon' core (the default on Python "
+                "3.14+), which can record a line shared by several tests for only the first "
+                "one, so 'covtest predict' may skip tests. Run the suite with '-p "
+                "covtest.process' or set COVERAGE_CORE=ctrace (or '[run] core = ctrace'). "
+                "If you already did, ignore this warning. "
+                "See https://github.com/conan-io/covtest/issues/1")
 
 
 def process(folder, covtest_file=None):
@@ -196,7 +224,7 @@ def process(folder, covtest_file=None):
     :param covtest_file: file with covtest information
     """
     t0 = time.time()
-    _warn_if_sysmon_core()
+    _warn_if_sysmon_core(folder)
 
     out_info("extracting coverage data from .coverage DB")
     t = time.time()

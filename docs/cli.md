@@ -43,7 +43,7 @@ covtest process [PATH]
 **Notes:**
 
 - `.coverage` must have been produced with `--cov-context=test`.
-- On Python 3.14+, produce it with `COVERAGE_CORE=ctrace` (or `[run] core = ctrace`), or through the `covtest.process` plugin. coverage.py's default `sysmon` core loses test contexts for lines shared by several tests, and `.coverage` does not record which core was used, so `covtest process` prints a warning unless `COVERAGE_CORE` is `ctrace` or `pytrace`.
+- On Python 3.14+, produce it with `COVERAGE_CORE=ctrace` (or `[run] core = ctrace`), or through the `covtest.process` plugin. coverage.py's default `sysmon` core loses test contexts for lines shared by several tests. `.coverage` does not record which core was used, so the plugin leaves a flag file, `.covtest/plugin_run`; without it, `covtest process` warns when `COVERAGE_CORE` and `[run] core` don't select `ctrace` or `pytrace`.
 - The snapshot is named after the current `HEAD` commit, so the working tree must be **clean**. If it has uncommitted changes, covtest still analyses the data but prints `Covtest not storing data because repo is dirty` and does not save. Add `.coverage` and `.covtest/` to `.gitignore`, otherwise they make the tree dirty.
 - Only files inside the project directory are recorded. Virtual environments and installed packages are skipped.
 - Returns `-1` if `.coverage` is missing or unreadable.

@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from covtest.covtest import process
+from covtest.covtest import process, read_configured_core, flag_plugin_run, _SAFE_CORES
 from covtest.util.git import git_dirty
 from covtest.output import out_info, set_level, INFO, VERBOSE, DEBUG, TRACE
 
@@ -19,20 +19,26 @@ def _covtest_level(config):
     return INFO
 
 
-def _select_coverage_core():
+def _select_coverage_core(folder):
     """On Python 3.14+ coverage.py defaults to the "sysmon" core, which only records a line
     for the first test that runs it, so --cov-context=test loses contexts (covtest issue #1,
-    coveragepy#2200). Pick a core that records them, unless the user chose one explicitly.
+    coveragepy#2200). Pick a core that records them. A "ctrace"/"pytrace" chosen by the user,
+    through COVERAGE_CORE or "[run] core", is kept. "sysmon" is always replaced, as it gives
+    wrong data, and so is an unset core on 3.14+, where it is the default. COVERAGE_CORE beats
+    the config file, so it is what we set.
     It must happen before pytest-cov creates its Coverage object.
+    A flag file in .covtest tells "covtest process" that this happened, as .coverage doesn't
+    store the core.
     """
-    if sys.version_info < (3, 14) or "COVERAGE_CORE" in os.environ:
-        return
-    try:
-        from coverage.tracer import CTracer  # noqa: F401
-        core = "ctrace"
-    except ImportError:  # e.g. no C extension for this build
-        core = "pytrace"
-    os.environ["COVERAGE_CORE"] = core
+    core = os.environ.get("COVERAGE_CORE") or read_configured_core(folder)
+    if core not in _SAFE_CORES and (core == "sysmon" or sys.version_info >= (3, 14)):
+        try:
+            from coverage.tracer import CTracer  # noqa: F401
+            core = "ctrace"
+        except ImportError:  # e.g. no C extension for this build
+            core = "pytrace"
+        os.environ["COVERAGE_CORE"] = core
+    flag_plugin_run(folder)
 
 
 @pytest.hookimpl(wrapper=True)
@@ -44,7 +50,7 @@ def pytest_load_initial_conftests(early_config, parser, args):
     all non-wrappers regardless of registration order, so we can mutate the
     namespace before pytest-cov's hook runs (on yield).
     """
-    _select_coverage_core()
+    _select_coverage_core(str(early_config.invocation_params.dir))
     try:
         ns = early_config.known_args_namespace
         if not ns.cov_source:
